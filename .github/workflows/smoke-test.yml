@@ -1,8 +1,6 @@
 name: Smoke test (public endpoints)
 
 on:
-  schedule:
-    - cron: "0 6 1,15 * *"
   push:
     branches: [main, "codex/**"]
     paths:
