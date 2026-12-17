@@ -226,6 +226,28 @@ GET https://books.yandex.ru/p/a/4/d/{document_uuid}/contents/OEBPS/{href}
 
 `/catalog/topics`, `/topics/popular`, `/main`, `/main_screen`, `/widgets`, `/collections`, `/genres`, `/topics`, `/profile/followings`, `/profile/followers`, `/profile/subscriptions`, `/profile/devices`, `/profile/payments`, `/profile/subscription` → `404`.
 
+### 3.6.1 Каталог, аудитория и цитаты
+
+Все пути ниже проверены анонимным GET 2026-12-17. Для пользовательских путей подставляйте публичный `login` из профиля. При подстановке числового поля `id` вместо псевдонима наблюдался 404.
+
+| Путь | Поле ответа и особенности |
+|---|---|
+| `/topics/{uuid}/books`, `/topics/{uuid}/audiobooks` | `books`, `audiobooks`. UUID темы берите из `/catalog`, например `hZixcUdp` |
+| `/books/{uuid}/topics/navigation` | `navigation.positions` (в примере пустой массив) |
+| `/authors/{uuid}/series?role=author` | `series` (в проверенных ответах пустой массив). Без роли — 422 |
+| `/authors/{uuid}/grouped_works` | `grouped_works[].role` и `works` |
+| `/books/{uuid}/quotes`, `/quotes/{uuid}` | `quotes` с фильтрами `top`, `user_login` и отдельная `quote` |
+| `/users/{id}/quotes/grouped` | `quotes[].quote` и `all_quotes_count` |
+| `/users/{id}/counters` | `counters` |
+| `/users/{id}/followers`, `/series/{uuid}/followers` | `users` (у проверенных пользователей список пуст) |
+| `/{resource}/{uuid}/bookshelves` | `bookshelves` |
+| `/{resource}/{uuid}/emotion_ratings` | `emotion_ratings[].emotion` и `count` |
+| `/books/{uuid}/readers`, `/comicbooks/{uuid}/readers`, `/audiobooks/{uuid}/listeners` | `users` |
+| `/audiobooks/{uuid}/impressions` | `impressions` |
+| `/comicbooks/{uuid}/related_books` | `books` |
+
+Для `resource` проверены `books` (EyUhheJW), `audiobooks` (djRwoFRU) и `comicbooks` (UTf4FWAd). Примеры пагинации — `/books/YOW5hChd/episodes?page=1&per_page=2` и `/series/p9Nk0TWB/parts?from=1&order=asc`.
+
 ### 3.7 Поля моделей вне OpenAPI
 
 Сущности без отдельной схемы в OpenAPI:
@@ -311,6 +333,25 @@ curl --fail-with-body --silent --show-error 'https://books.yandex.ru/node-api/p-
 
 ---
 
+### 4.3 Мобильные операции
+
+[Готовые JSON-запросы](./examples/mobile/) взяты из [stepan163s/yandex-book-api](https://github.com/stepan163s/yandex-book-api/tree/1a77215aa7ed17ca43e34cadf8ad3d2e754ed298/yandex_book) ([MIT](./examples/mobile/LICENSE)). Имя файла совпадает с `operationName`. Меняйте только `variables`, сохраняя точный текст `query`.
+
+```bash
+curl -sS https://api-gateway.bookmate.yandex.net/graphql -H 'Content-Type: application/json' --data-binary @examples/mobile/RootShowcases.json
+```
+
+| Операции | Назначение | Результат без токена 2026-12-17 |
+|---|---|---|
+| `PersonV2`, `Publisher`, `BookRelations` | Участник, издательство, связи и рекомендации книги | Данные без ошибок |
+| `RootShowcases`, `Showcase`, `Section` | Витрины и разделы | Данные без ошибок |
+| `TextBook`, `AudioBook`, `ComicBook`, `TextSerial` | Карточки и доступность | Частичные данные и ошибки авторизации |
+| `EndOfBook` | Подборка после сериала | Витрина получена, личные показатели недоступны |
+| `AchievementSections`, `Goal`, `FinishedBooksForYear`, `CalendarDays` | Награды, цель, прочитанное за год, календарь | Ошибка авторизации |
+| `GetContentsFromTimestamp` | Изменения прогресса с `query.fromTs` | Ошибка авторизации |
+
+Проверяйте `errors` даже при HTTP 200. Ответы с токеном не проверялись. UUID разделов могут меняться. Для свежих данных возьмите `data.rootShowcases.children[].uuid`, передайте в `showcaseParamsInput.uuid`, затем выберите раздел из `data.showcase.items.page` и заполните `sectionParamsInput.uuid`.
+
 ## 5. Подводные камни
 
 - **Шифрование метаданных.** `books/{uuid}/metadata/v4` возвращает поля-массивы байт, AES-CBC. Ключ (`secret`) — base64 из `client_params` HTML-страницы `https://reader.bookmate.com/{bookid}`; IV — первые 16 байт, паддинг PKCS-подобный.
@@ -328,10 +369,9 @@ curl --fail-with-body --silent --show-error 'https://books.yandex.ru/node-api/p-
 
 - Создание и удаление цитат и рецензий — чтение работает (`/profile/quotes`, `/profile/impressions`, §3.4.1), путь записи не найден.
 - Подписка/отписка на авторов через REST не существует (`/profile/subscriptions`, `/profile/followings`, `/profile/followers` → `404` на GET и на POST/PUT); GraphQL-мутация на мобильном шлюзе (`api-gateway.bookmate.yandex.net/graphql`) тоже не проходит вайтлист. Рабочий путь — `SubscribeToPerson` на BFF веб-фронта, §4.1.
-- Подборки и рекомендации главной страницы (`/main`, `/main_screen`, `/widgets`, `/collections`, `/recommendations`) не существуют — есть только каталог тем (§3.6).
+- Подборки и рекомендации главной страницы (`/main`, `/main_screen`, `/widgets`, `/collections`, `/recommendations`) не найдены в REST. Витрины доступны через мобильный GraphQL (§4.3).
 - Платёжные и подписочные ручки не существуют (`/profile/payments`, `/profile/subscription`); `/profile/access_levels` (§3.1) показывает только текущий уровень доступа.
 - Websocket не задокументирован (заголовок `bookmate-websocket-version` встречается в трафике клиента, назначение не изучено).
-- GraphQL мобильного шлюза (§4) не расширяется дальше трёх задокументированных операций: вайтлист принимает только персистентные хэши, произвольный текст запроса отклоняется.
 
 Дальнейший сбор фактов — mitmproxy на Android-клиенте либо DevTools на `books.yandex.ru`, выгрузка в Swagger через `mitmproxy2swagger`. Угадывание путей по конвенциям именования работает для GET чтения собственных данных, не годится для мутирующих операций.
 
@@ -346,7 +386,7 @@ curl --fail-with-body --silent --show-error 'https://books.yandex.ru/node-api/p-
 
 | Репозиторий | Чем полезен |
 |---|---|
-| `stepan163s/yandex-book-api` | Самый полный клиент: REST v5 + GraphQL, ~40 методов |
+| `stepan163s/yandex-book-api` | Python-клиент REST v5 и GraphQL, источник запросов §4.3 |
 | `zhenya-yadlovskij/yandex-book-api-ts` | TS-порт `stepan163s/yandex-book-api` |
 | `kettle017/RU_Bookmate_downloader` | Контентные эндпоинты: EPUB, playlists, comics, series |
 | `alunyaka/obsidian-yandex-books-plugin` | Цитаты, пагинация |

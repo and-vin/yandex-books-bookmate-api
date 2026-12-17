@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-17
+
+- Verified 22 additional REST reads and documented episode pagination and series ordering.
+- Added 16 mobile GraphQL request examples with separate results for complete responses, partial data and authentication errors.
+
 ## 2026-11-08
 
 ### Fixed

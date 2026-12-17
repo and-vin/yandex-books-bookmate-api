@@ -1,0 +1,7 @@
+{
+  "operationName": "ComicBook",
+  "variables": {
+    "uuid": "UTf4FWAd"
+  },
+  "query": "query ComicBook($uuid: ID!) { comicBook(uuid: $uuid) { __typename ...fullComicBookFragment } }  fragment bookTagsFragment on Book { tags { name value } }  fragment ComicDocumentPosition on ComicDocumentPosition { pageNumber viewedAt }  fragment progressFragment on Progress { finished inLibrary progress isPublic }  fragment availabilityFragment on Availability { ageRestriction { name value } state { __typename ... on Available { accessInfo { type } expiredAt availableUntilWithGracePeriod } ... on Unavailable { reason } } }  fragment subscriptionsFragment on Availability { subscriptions { types } }  fragment fullComicBookFragment on ComicBook { book { __typename uuid initUuid cover { fromShedevrum } ...bookTagsFragment } document { uuid currentPosition { __typename ...ComicDocumentPosition } } progress { __typename ...progressFragment } availability { __typename ...availabilityFragment ...subscriptionsFragment } }"
+}

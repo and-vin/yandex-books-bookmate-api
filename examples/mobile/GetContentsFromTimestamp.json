@@ -1,0 +1,10 @@
+{
+  "operationName": "GetContentsFromTimestamp",
+  "variables": {
+    "query": {
+      "fromTs": "2026-01-01T00:00:00Z",
+      "cursor": ""
+    }
+  },
+  "query": "query GetContentsFromTimestamp($query: SyncParamsInput!) { contentsFromTimestamp(query: $query) { cursor lastSyncServerTimestamp page { __typename ...AudioBookSyncItem ...TextBookSyncItem ...TextSerialSyncItem ...ComicBookSyncItem } } }  fragment AudioDocumentPosition on AudioDocumentPosition { listenedAt seconds trackNumber }  fragment progressFragment on Progress { finished inLibrary progress isPublic }  fragment AudioBookSyncItem on AudioBook { book { uuid initUuid } document { uuid currentPosition { __typename ...AudioDocumentPosition } } progress { __typename ...progressFragment } }  fragment cfiFragment on Cfi { start end }  fragment TextDocumentPosition on TextDocumentPosition { cfi { __typename ...cfiFragment } readAt }  fragment TextBookSyncItem on TextBook { book { uuid initUuid } document { uuid currentPosition { __typename ...TextDocumentPosition } } progress { __typename ...progressFragment } }  fragment TextSerialSyncItem on TextSerial { book { uuid initUuid } currentEpisode { uuid document { uuid currentPosition { __typename ...TextDocumentPosition } } position } progress { __typename ...progressFragment } }  fragment ComicDocumentPosition on ComicDocumentPosition { pageNumber viewedAt }  fragment ComicBookSyncItem on ComicBook { book { uuid initUuid } document { uuid currentPosition { __typename ...ComicDocumentPosition } } progress { __typename ...progressFragment } }"
+}
