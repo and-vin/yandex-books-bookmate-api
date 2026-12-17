@@ -13,11 +13,11 @@ An unofficial, reverse-engineered reference for the Yandex Books / Bookmate REST
 
 ## What's here
 
-- **[`examples/web/`](./examples/web/)** — Audio-to-text position examples and [client survey](./SOURCES.md) ([API.md §4.4](./API.md#44-позиция-чтения-и-переход-от-аудио-к-тексту)).
+- **[`examples/web/`](./examples/web/)** — Audio-to-text position examples and [client survey](./SOURCES.md) ([API.md §4.4](./API.md#44-позиция-чтения-и-переход-от-аудио-к-тексту), [GetUserLibrary](./API.md#45-публичная-библиотека)).
 - **[`examples/mobile/`](./examples/mobile/)** — Mobile GraphQL requests and anonymous verification results ([API.md §4.3](./API.md#43-мобильные-операции)).
 - **[`examples/search.json`](./examples/search.json)** — ready-to-send anonymous web GraphQL search. Change `variables`, keep the whitelisted `query` text unchanged. Legacy REST search currently returns `200 {}`; adding authentication does not restore the tested books/authors searches.
 - **[`openapi.yaml`](./openapi.yaml)** — an [OpenAPI 3.0](https://spec.openapis.org/oas/v3.0.3) specification covering REST paths, request/response shapes, and model schemas. Validated with [`openapi-spec-validator`](https://github.com/python-openapi/openapi-spec-validator) and a [consistency check](./scripts/check_openapi_consistency.py) on every push. Every path carries `x-verified-status` (`live` / `extrapolated` / `third-party` / `untested`), so you can tell a fact confirmed against a live response from an assumption carried over from another project.
-- **[`API.md`](./API.md)** — everything an OpenAPI document can't express: hosts, authentication (OAuth token vs. cookie session), the two separate GraphQL gateways, response-format gotchas, rate limits, known error shapes, and a list of endpoints that were probed and confirmed **not** to exist.
+- **[`API.md`](./API.md)** — everything an OpenAPI document can't express: hosts, authentication (OAuth token vs. cookie session), GraphQL gateways, response-format gotchas, rate limits, known error shapes, and a list of endpoints that were probed and confirmed **not** to exist.
 - **[`AGENTS.md`](./AGENTS.md)** — compact, machine-oriented usage guide for AI agents/LLM clients: base URLs, auth, most-used operations, known-broken endpoints, error shape, task recipes.
 - **[`CHANGELOG.md`](./CHANGELOG.md)** — record of changes to this documentation.
 - **[`.github/workflows/smoke-test.yml`](./.github/workflows/smoke-test.yml)** — checks live web search for books/authors and independent REST catalog/card requests, on schedule and relevant changes. Requires real results, not just HTTP 200; opens a GitHub issue on failure on `main`.

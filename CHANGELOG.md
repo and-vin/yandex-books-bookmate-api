@@ -3,7 +3,7 @@
 ## 2026-12-17
 
 - Added 29 REST operations from other clients. Nine returned the expected data, two returned errors and 18 were documented from source only. Recorded the tested inputs and limitations in API.md §3.6.2.
-- Added three verified GraphQL examples for reading position and audio-to-text navigation, with gateway-specific results and pinned sources.
+- Added four verified GraphQL examples for reading position, audio-to-text navigation and public library pagination, with gateway-specific results and pinned sources.
 
 - Verified all ten mobile queries that returned anonymous authorization errors with an OAuth token. Each returned the expected data without GraphQL errors.
 

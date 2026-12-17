@@ -75,6 +75,81 @@ servers:
     description: Эквивалентный хост мобильного приложения Яндекс Книги
 
 paths:
+  /graphql-proxy:
+    servers:
+      - url: https://books.yandex.ru
+    post:
+      operationId: getWebUserLibrary
+      summary: Публичная библиотека по псевдониму профиля
+      tags: [Анонимные]
+      security: []
+      x-verified-status: live
+      x-verified-date: "2026-12-17"
+      x-source: https://github.com/mkrasikoff/epigraph/blob/318282941e2ff0477c0e332b8810d140cb74d359/backend/src/main/resources/static/js/yandex-import.js
+      description: |
+        Запрос GetUserLibrary из examples/web/GetUserLibrary.json. Меняйте только variables.
+        Проверены две страницы по 20 книг, без повторов UUID. Сокращённый query отклонён.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            examples:
+              library:
+                externalValue: ./examples/web/GetUserLibrary.json
+            schema:
+              type: object
+              required: [operationName, query, variables]
+              properties:
+                operationName: {type: string, enum: [GetUserLibrary]}
+                query: {type: string}
+                variables:
+                  type: object
+                  required: [userLogin, params]
+                  properties:
+                    userLogin: {type: string, description: Публичный псевдоним в Яндекс Книгах}
+                    params:
+                      type: object
+                      properties:
+                        state: {type: string, example: ALL}
+                        contentFilter: {type: string, example: TEXTBOOK}
+                        step: {type: integer, example: 20}
+                        cursor: {type: string, example: ""}
+      responses:
+        "200":
+          description: Проверяйте errors до чтения data.user.library.books.page
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  errors: {type: array, items: {type: object}}
+                  data:
+                    type: object
+                    nullable: true
+                    properties:
+                      user:
+                        type: object
+                        nullable: true
+                        properties:
+                          library:
+                            type: object
+                            properties:
+                              books:
+                                type: object
+                                properties:
+                                  cursor: {type: string, nullable: true}
+                                  page:
+                                    type: array
+                                    items:
+                                      type: object
+                                      properties:
+                                        __typename: {type: string}
+                                        book:
+                                          type: object
+                                          properties:
+                                            uuid: {type: string}
+                                            name: {type: string}
+
   /node-api/p-graphql/:
     servers:
       - url: https://books.yandex.ru
@@ -4377,6 +4452,11 @@ x-graphql:
   webReads:
     checkedOn: "2026-12-17"
     anonymous:
+      GetUserLibrary:
+        path: /graphql-proxy
+        example: examples/web/GetUserLibrary.json
+        result: data.user.library.books.page
+        source: https://github.com/mkrasikoff/epigraph/blob/318282941e2ff0477c0e332b8810d140cb74d359/backend/src/main/resources/static/js/yandex-import.js
       AudioBookTextPair:
         path: /node-api/p-graphql/
         example: examples/web/AudioBookTextPair.json
@@ -4385,7 +4465,7 @@ x-graphql:
         path: /node-api/bff-graphql-api/
         example: examples/web/TextbookCfiByAudiobookPosition.json
         result: data.textbookCfiByAudiobookPosition
-    source: https://github.com/shawnext/BooksVTakt/blob/c79bf0ae075271eb06d96c89761421b9eebb90c8/extension/books.js
+    audioSource: https://github.com/shawnext/BooksVTakt/blob/c79bf0ae075271eb06d96c89761421b9eebb90c8/extension/books.js
     noProfileWithoutSession: [Viewer]
     whitelistRejected: [MyBooksUserLibraryBooks, GetTextbookDocUuid]
   mobileWhitelistRejected:

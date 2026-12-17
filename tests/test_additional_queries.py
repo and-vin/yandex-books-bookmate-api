@@ -50,3 +50,13 @@ class AdditionalQueries(unittest.TestCase):
         self.assertIn("GetTextbookProgress", auth)
         for name in auth:
             self.assertTrue((ROOT / mobile["mobileExamples"] / f"{name}.json").is_file())
+
+    def test_public_library_pagination_fixture(self):
+        entry = self.spec["x-graphql"]["webReads"]["anonymous"]["GetUserLibrary"]
+        self.assertEqual(self.spec["paths"][entry["path"]]["post"]["security"], [])
+        body = json.loads((ROOT / entry["example"]).read_text(encoding="utf-8"))
+        operation = get_operation_ast(parse(body["query"]), body["operationName"])
+        self.assertEqual(operation.name.value, "GetUserLibrary")
+        self.assertEqual(operation.operation, OperationType.QUERY)
+        self.assertEqual(body["variables"]["params"]["cursor"], "")
+        self.assertEqual(body["variables"]["userLogin"], "REPLACE_WITH_PUBLIC_LOGIN")

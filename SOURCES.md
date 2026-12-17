@@ -1,6 +1,6 @@
 # Поиск методов Яндекс Книг на GitHub
 
-Срез от 2026-12-17. Проверены исходники и документация 59 открытых репозиториев, включая форки. Это число репозиториев, а не независимых подтверждений. База сравнения — [спецификация до обзора](https://github.com/and-vin/yandex-books-bookmate-api/blob/4e42b58fda1f6a367ff03cb6609c07959a361c37/openapi.yaml).
+Срез от 2026-12-17. Проверены исходники и документация 60 открытых репозиториев, включая форки. Это число репозиториев, а не независимых подтверждений. База сравнения — [спецификация до обзора](https://github.com/and-vin/yandex-books-bookmate-api/blob/4e42b58fda1f6a367ff03cb6609c07959a361c37/openapi.yaml).
 
 Поиск по названию, описанию, README и коду включал «Яндекс Книги», «Яндекс.Книги», Yandex Books, Bookmate, `api.bookmate.ru`, `api.bookmate.yandex.net`, `api-gateway.bookmate.yandex.net` и `books.yandex.ru/node-api`. Проверялись литералы и пути, собранные из частей, имена операций GraphQL и параметры. Дубли объединены по HTTP-методу и пути, GraphQL разделён по шлюзам. Запросы к международному Bookmate не переносились без подтверждения на российском API. Извлечение файлов и расшифровка содержимого исключены согласно границам проекта.
 
@@ -12,12 +12,13 @@
 | [litvaerickson-spec/onyx-yandex-books](https://github.com/litvaerickson-spec/onyx-yandex-books/blob/e0170d5861fd7f88d7fe7ce148f946781102586d/app/src/main/java/com/onyx/yandexbooks/core/api/YandexBooksApiClient.java) | Полки по теме, личные файлы, позиция чтения, резервные запросы записи |
 | [VenskijNick/yandex-books-desktop](https://github.com/VenskijNick/yandex-books-desktop/blob/a2b3e4b526f03d19cc7fd347b5024a80a6ff30e9/src/main/api/bookmate.ts) | Личные аудиокниги и audio_cards |
 | [zhenya-yadlovskij/yandex-book-api-ts](https://github.com/zhenya-yadlovskij/yandex-book-api-ts/blob/de286a5f6be259e1b065e6e18ae6489944e57f2e/src/client/YandexBookClient.ts) | Экспорт цитат в CSV, Markdown и HTML |
+| [mkrasikoff/epigraph](https://github.com/mkrasikoff/epigraph/blob/318282941e2ff0477c0e332b8810d140cb74d359/backend/src/main/resources/static/js/yandex-import.js) | Веб-библиотека и экспорт цитат через веб-ридер |
 | [Rennats/YaBooks_downloader](https://github.com/Rennats/YaBooks_downloader/blob/5ac1f259ab51a9d536e96046902aaa9253547480/src/config.py) | Аудиокниги и комиксы автора |
 | [shawnext/BooksVTakt](https://github.com/shawnext/BooksVTakt/blob/c79bf0ae075271eb06d96c89761421b9eebb90c8/extension/books.js) | Связь аудиокниги с текстом и преобразование времени в EPUB CFI |
 | [w3rn1ght/omnireader-ios](https://github.com/w3rn1ght/omnireader-ios/blob/3389ff95bbfbcf3bfd1114eeb9e66bce642bd765/Sources/ORYandexAPI.m) | Веб-профиль и личная библиотека, ограничения анонимного доступа |
 | [danpetrv/lacet](https://github.com/danpetrv/lacet/blob/a871fabf01dfb6cca593cf61efa869b80503ede4/lacet.koplugin/lacet/providers/yandex/positions.lua) | Чтение карточки библиотеки и позиция чтения |
 
-Результаты запросов и ограничения указаны в [§3.6.2 и §4.4 API.md](./API.md). В [OpenAPI](./openapi.yaml) статус `live` означает, что получен ответ сервера. Для результата проверяйте HTTP-код в `responses` и описание. Для GraphQL см. `x-graphql`. Статус `third-party` указывает на данные из кода клиента без проверки на аккаунте.
+Результаты запросов и ограничения указаны в [§3.6.2, §4.4 и §4.5 API.md](./API.md). В [OpenAPI](./openapi.yaml) статус `live` означает, что получен ответ сервера. Для результата проверяйте HTTP-код в `responses` и описание. Для GraphQL см. `x-graphql`. Статус `third-party` указывает на данные из кода клиента без проверки на аккаунте.
 
 <details>
 <summary>Все проверенные репозитории и версии</summary>
@@ -81,5 +82,7 @@
 - [ykmn/MyBooksMate @ 0ee3d6592](https://github.com/ykmn/MyBooksMate/tree/0ee3d659251d6a1798a99d4219679a69c69a891d)
 - [zhenya-yadlovskij/obsidian-book-highlights-importer @ 7b8afaade](https://github.com/zhenya-yadlovskij/obsidian-book-highlights-importer/tree/7b8afaadeb6086d485ff2467c164fdf80d14ef80)
 - [zhenya-yadlovskij/yandex-book-api-ts @ de286a5f6](https://github.com/zhenya-yadlovskij/yandex-book-api-ts/tree/de286a5f6be259e1b065e6e18ae6489944e57f2e)
+
+- [mkrasikoff/epigraph @ 318282941](https://github.com/mkrasikoff/epigraph/blob/318282941e2ff0477c0e332b8810d140cb74d359/backend/src/main/resources/static/js/yandex-import.js)
 
 </details>

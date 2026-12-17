@@ -19,10 +19,14 @@ REST-факты (пути, коды ответа, поля моделей) фо�
     - [3.4.1 Свои цитаты, рецензии, уведомления](#341-свои-цитаты-рецензии-уведомления)
   - [3.5 Полки](#35-полки)
   - [3.6 Достижения, рецензии, каталог](#36-достижения-рецензии-каталог)
+    - [3.6.2 Аудиокниги, полки и синхронизация](#362-аудиокниги-полки-и-синхронизация)
   - [3.7 Поля моделей вне OpenAPI](#37-поля-моделей-вне-openapi)
 - [4. GraphQL](#4-graphql)
   - [4.1 GraphQL-шлюз веб-фронта (books.yandex.ru) — подписка на автора](#41-graphql-шлюз-веб-фронта-booksyandexru--подписка-на-автора)
   - [4.2 Публичный веб-поиск](#42-публичный-веб-поиск)
+  - [4.3 Мобильные операции](#43-мобильные-операции)
+  - [4.4 Позиция чтения и переход от аудио к тексту](#44-позиция-чтения-и-переход-от-аудио-к-тексту)
+  - [4.5 Публичная библиотека](#45-публичная-библиотека)
 - [5. Подводные камни](#5-подводные-камни)
 - [6. Не покрыто / не существует](#6-не-покрыто--не-существует)
 - [7. Источники](#7-источники)
@@ -39,6 +43,8 @@ REST-факты (пути, коды ответа, поля моделей) фо�
 | `https://reader.bookmate.com/p/api/v5` | Тот же REST, веб-ридер международного Bookmate |
 | `https://bookmate.com/p/api/v5` | REST через основной домен (cookie-авторизация) |
 | `https://books.yandex.ru` | Веб-фронт Яндекс Книг, ссылки `/books/{uuid}`; отвечает напрямую (без редиректа на `reader.bookmate.com`) на `/reader/p/api/v5/metadata_secret`, `/p/api/v5/books/{uuid}/metadata/v4`, `/p/a/4/d/{document_uuid}/contents/OEBPS/{href}` — с cookie `Session_id`, без OAuth-токена |
+| `https://books.yandex.ru/graphql-proxy` | Веб-библиотека по псевдониму, §4.5 |
+| `https://books.yandex.ru/node-api/bff-graphql-api/` | Позиция в тексте по времени аудио, §4.4 |
 | `https://books.yandex.ru/node-api/p-graphql/` | GraphQL-прокси веб-фронта (Next.js BFF, same-origin), отдельный от мобильного шлюза, свой вайтлист операций |
 
 `/api/v5/...`, `/p/api/v5/...`, `/p/a/4/...` — один бэкенд за разными префиксами в пределах одного сервиса.
@@ -406,6 +412,18 @@ curl -fsS https://books.yandex.ru/node-api/bff-graphql-api/ -H 'Content-Type: ap
 **Ограничения.** Мобильный шлюз с токеном и без него, а также анонимный веб-шлюз `p-graphql` отклонили документ `GetTextbookDocUuid` из Onyx с ошибкой `Whitelist: query not found`. Веб-шлюз так же отклонил анонимный `MyBooksUserLibraryBooks` из OmniReader. Запрос `Viewer` к `bff-graphql-api` без сессии вернул `userProfile: null`. Эти результаты относятся к конкретным документам и условиям авторизации.
 
 Мутация `ProgressUpdated` из Kindle передаёт массив `textbookProgresses` или `textSerialProgresses` с UUID книги и документа, диапазоном CFI, временем и идентификатором сеанса. Для сериала клиент добавляет `episodeUuid`. Мутация меняет позицию чтения на других устройствах, поэтому проверена только по исходному коду.
+
+### 4.5 Публичная библиотека
+
+[GetUserLibrary](./examples/web/GetUserLibrary.json) из [Epigraph](https://github.com/mkrasikoff/epigraph/blob/318282941e2ff0477c0e332b8810d140cb74d359/backend/src/main/resources/static/js/yandex-import.js) работает через `POST https://books.yandex.ru/graphql-proxy`. Проверено без cookie и токена 2026-12-17. Замените `REPLACE_WITH_PUBLIC_LOGIN` публичным псевдонимом профиля. Сохраните исходный текст `query` с пробелами и переносами. Сокращённый запрос вернул HTTP 200 с ошибкой белого списка.
+
+```bash
+curl -fsS https://books.yandex.ru/graphql-proxy -H 'Content-Type: application/json' --data-binary @examples/web/GetUserLibrary.json
+```
+
+При `state=ALL`, `contentFilter=TEXTBOOK`, `step=20` и пустом начальном `cursor` получены две страницы по 20 книг без пересечения `book.uuid`. Если нет `errors`, читайте `data.user.library.books.page`, подставляйте `data.user.library.books.cursor` в `variables.params.cursor`. Остановитесь при пустом списке, пустом или повторившемся курсоре.
+
+В том же клиенте экспорт CSV идёт через `GET https://books.yandex.ru/reader/p/api/v5/profile/books/{uuid}/quotes_export?format=csv` с веб-сессией. Без неё получен 401. Экспорт с cookie не проверялся. Результат с OAuth на мобильном REST-хосте указан в §3.6.2.
 
 ## 5. Подводные камни
 
