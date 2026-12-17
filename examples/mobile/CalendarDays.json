@@ -1,0 +1,9 @@
+{
+  "operationName": "CalendarDays",
+  "variables": {
+    "requestTime": "2026-01-01T00:00:00Z",
+    "from": "2026-01-01",
+    "to": "2026-01-07"
+  },
+  "query": "query CalendarDays($requestTime: DateTime!, $from: PlainDate!, $to: PlainDate!) { user(login: null) { loyalty(currentTime: $requestTime) { statistics { calendarDays(from: $from, to: $to) { __typename ...calendarDayFragment } } } } }  fragment calendarDayFragment on CalendarDay { consumedTextTime consumedAudioTime consumedComicTime date isStreak }"
+}

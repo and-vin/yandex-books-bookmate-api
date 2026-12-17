@@ -1,0 +1,14 @@
+{
+  "operationName": "AchievementSections",
+  "variables": {
+    "requestTime": "2026-01-01T00:00:00Z",
+    "cursor": "",
+    "challengeStep": 20,
+    "receivedStep": 20,
+    "notReceivedStep": 20,
+    "includeChallenge": true,
+    "includeReceived": true,
+    "includeNotReceived": true
+  },
+  "query": "query AchievementSections($requestTime: DateTime!, $challengeStep: Int!, $receivedStep: Int!, $notReceivedStep: Int!, $includeChallenge: Boolean!, $includeReceived: Boolean!, $includeNotReceived: Boolean!, $cursor: String!) { user(login: null) { loyalty(currentTime: $requestTime) { achievements { challengeAchievements @include(if: $includeChallenge) { title total items(cursor: $cursor, step: $challengeStep) { cursor page { __typename ...achievementFragment } } } receivedAchievements @include(if: $includeReceived) { title total items(cursor: $cursor, step: $receivedStep) { cursor page { __typename ...achievementFragment } } } notReceivedAchievements @include(if: $includeNotReceived) { title total items(cursor: $cursor, step: $notReceivedStep) { cursor page { __typename ...achievementFragment } } } } } } }  fragment mdsImageFragment on MdsImage { groupId imageName namespace }  fragment achievementFragment on Achievement { uuid title image { __typename ...mdsImageFragment } progress progressText backgroundColor }"
+}

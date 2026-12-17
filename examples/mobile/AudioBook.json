@@ -1,0 +1,7 @@
+{
+  "operationName": "AudioBook",
+  "variables": {
+    "uuid": "djRwoFRU"
+  },
+  "query": "query AudioBook($uuid: ID!) { audioBook(uuid: $uuid) { __typename ...fullAudioBookFragment } }  fragment bookTagsFragment on Book { tags { name value } }  fragment progressFragment on Progress { finished inLibrary progress isPublic }  fragment AudioDocumentPosition on AudioDocumentPosition { listenedAt seconds trackNumber }  fragment availabilityFragment on Availability { ageRestriction { name value } state { __typename ... on Available { accessInfo { type } expiredAt availableUntilWithGracePeriod } ... on Unavailable { reason } } }  fragment subscriptionsFragment on Availability { subscriptions { types } }  fragment linkedTextBookFragment on TextBook { book { uuid initUuid } availability { __typename ...availabilityFragment } }  fragment fullAudioBookFragment on AudioBook { book { __typename uuid initUuid cover { fromShedevrum } ...bookTagsFragment } progress { __typename ...progressFragment } document { uuid currentPosition { __typename ...AudioDocumentPosition } } availability { __typename ...availabilityFragment ...subscriptionsFragment } isCanRecap linkedTextbooks { __typename ...linkedTextBookFragment } }"
+}

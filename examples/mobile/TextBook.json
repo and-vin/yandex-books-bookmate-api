@@ -1,0 +1,7 @@
+{
+  "operationName": "TextBook",
+  "variables": {
+    "uuid": "EyUhheJW"
+  },
+  "query": "query TextBook($uuid: ID!) { textBook(uuid: $uuid) { __typename ...fullTextBookFragment } }  fragment bookTagsFragment on Book { tags { name value } }  fragment cfiFragment on Cfi { start end }  fragment TextDocumentPosition on TextDocumentPosition { cfi { __typename ...cfiFragment } readAt }  fragment progressFragment on Progress { finished inLibrary progress isPublic }  fragment availabilityFragment on Availability { ageRestriction { name value } state { __typename ... on Available { accessInfo { type } expiredAt availableUntilWithGracePeriod } ... on Unavailable { reason } } }  fragment subscriptionsFragment on Availability { subscriptions { types } }  fragment linkedAudioBookFragment on AudioBook { book { uuid initUuid } availability { __typename ...availabilityFragment } }  fragment fullTextBookFragment on TextBook { book { __typename uuid initUuid cover { fromShedevrum } ...bookTagsFragment } isCanSynthesis document { uuid currentPosition { __typename ...TextDocumentPosition } } progress { __typename ...progressFragment } isCanRecap availability { __typename ...availabilityFragment ...subscriptionsFragment } linkedAudiobooks { __typename ...linkedAudioBookFragment } }"
+}
