@@ -1,0 +1,84 @@
+name: Verify authenticated Bookmate reads
+on:
+  push:
+    branches: [codex/verify-mobile-624c889]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: 624c8892b4864381707aa57d5eb22ca619cec3a6
+      - name: Check mobile GraphQL responses
+        shell: python
+        env:
+          YANDEX_BOOK_TOKEN: ${{ secrets.YANDEX_BOOK_TOKEN || secrets.YANDEX_BOOKS_TOKEN || secrets.BOOKMATE_TOKEN }}
+        run: |
+          import os, json, http.client, datetime
+          from pathlib import Path
+          
+          checks = {
+              'AchievementSections': 'user.loyalty.achievements',
+              'Goal': 'user.loyalty.goals',
+              'FinishedBooksForYear': 'user.library.books',
+              'CalendarDays': 'user.loyalty.statistics.calendarDays',
+              'GetContentsFromTimestamp': 'contentsFromTimestamp.page',
+              'TextBook': 'textBook.book.uuid',
+              'AudioBook': 'audioBook.book.uuid',
+              'ComicBook': 'comicBook.book.uuid',
+              'TextSerial': 'textSerial.book.uuid',
+              'EndOfBook': 'endOfBook.showcase',
+          }
+          
+          def check(name, path, token):
+              body = json.loads(Path('examples/mobile', name+'.json').read_text())
+              assert body['operationName'] == name and body['query'].startswith('query '+name+'(')
+              variables = body['variables']
+              now = datetime.datetime.now(datetime.timezone.utc)
+              for k in ('requestTime','currentTime'):
+                  if k in variables:
+                      variables[k] = now.isoformat()
+              conn = http.client.HTTPSConnection('api-gateway.bookmate.yandex.net', timeout=20)
+              try:
+                  conn.request('POST','/graphql',json.dumps(body),{'Content-Type':'application/json','Auth-Token':token,'User-Agent':'okhttp/4.12.0'})
+                  response = conn.getresponse()
+                  if response.status != 200:
+                      return 'HTTP-'+str(response.status)
+                  result = json.load(response)
+              finally:
+                  conn.close()
+              if result.get('errors'):
+                  errors = str(result['errors']).lower()
+                  if any(s in errors for s in ('unauthorized','auth-token','unauthenticated')):
+                      return 'AUTH_ERROR'
+                  if 'whitelist' in errors:
+                      return 'WHITELIST_ERROR'
+                  return 'GRAPHQL_ERROR'
+              value = result.get('data')
+              for key in path.split('.'):
+                  if not isinstance(value,dict) or value.get(key) is None:
+                      return 'MISSING_DATA'
+                  value = value[key]
+              if path.endswith('.uuid'):
+                  return 'OK' if value == variables['uuid'] else 'WRONG_UUID'
+              if path.endswith(('.page','.calendarDays')):
+                  return 'OK' if isinstance(value,list) else 'WRONG_SHAPE'
+              return 'OK' if isinstance(value,dict) and value else 'WRONG_SHAPE'
+          
+          if __name__ == '__main__':
+              token = os.environ.get('YANDEX_BOOK_TOKEN','').strip()
+              if not token:
+                  raise SystemExit('Missing Actions secret')
+              failed = False
+              for name,path in checks.items():
+                  try:
+                      status = check(name,path,token)
+                  except Exception:
+                      status = 'REQUEST_ERROR'
+                  print('CHECK',name,status,flush=True)
+                  failed |= status != 'OK'
+              raise SystemExit(int(failed))
