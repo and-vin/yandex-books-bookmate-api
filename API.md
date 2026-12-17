@@ -350,7 +350,17 @@ curl -sS https://api-gateway.bookmate.yandex.net/graphql -H 'Content-Type: appli
 | `AchievementSections`, `Goal`, `FinishedBooksForYear`, `CalendarDays` | Награды, цель, прочитанное за год, календарь | Ошибка авторизации |
 | `GetContentsFromTimestamp` | Изменения прогресса с `query.fromTs` | Ошибка авторизации |
 
-Проверяйте `errors` даже при HTTP 200. Ответы с токеном не проверялись. UUID разделов могут меняться. Для свежих данных возьмите `data.rootShowcases.children[].uuid`, передайте в `showcaseParamsInput.uuid`, затем выберите раздел из `data.showcase.items.page` и заполните `sectionParamsInput.uuid`.
+**Проверка с OAuth-токеном 2026-12-17.** Для всех десяти операций из последних трёх строк таблицы заголовок `Auth-Token` позволил получить HTTP 200 без ошибок GraphQL. В запросах с `requestTime` или `currentTime` использовалось текущее время UTC.
+
+| Операции | Что проверено в `data` |
+|---|---|
+| `AchievementSections`, `Goal` | Непустые объекты `user.loyalty.achievements` и `user.loyalty.goals` соответственно |
+| `FinishedBooksForYear` | Объект `user.library.books` |
+| `CalendarDays`, `GetContentsFromTimestamp` | Массивы `user.loyalty.statistics.calendarDays` и `contentsFromTimestamp.page`. Пустой массив допустим |
+| `TextBook`, `AudioBook`, `ComicBook`, `TextSerial` | Поле `book.uuid` в карточке совпадает с запрошенным UUID |
+| `EndOfBook` | Непустой объект `endOfBook.showcase` |
+
+Проверяйте `errors` даже при HTTP 200. UUID разделов могут меняться. Для свежих данных возьмите `data.rootShowcases.children[].uuid`, передайте в `showcaseParamsInput.uuid`, затем выберите раздел из `data.showcase.items.page` и заполните `sectionParamsInput.uuid`.
 
 ## 5. Подводные камни
 
