@@ -75,6 +75,81 @@ servers:
     description: Эквивалентный хост мобильного приложения Яндекс Книги
 
 paths:
+  /graphql-proxy:
+    servers:
+      - url: https://books.yandex.ru
+    post:
+      operationId: getWebUserLibrary
+      summary: Публичная библиотека по псевдониму профиля
+      tags: [Анонимные]
+      security: []
+      x-verified-status: live
+      x-verified-date: "2026-12-17"
+      x-source: https://github.com/mkrasikoff/epigraph/blob/318282941e2ff0477c0e332b8810d140cb74d359/backend/src/main/resources/static/js/yandex-import.js
+      description: |
+        Запрос GetUserLibrary из examples/web/GetUserLibrary.json. Меняйте только variables.
+        Проверены две страницы по 20 книг, без повторов UUID. Сокращённый query отклонён.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            examples:
+              library:
+                externalValue: ./examples/web/GetUserLibrary.json
+            schema:
+              type: object
+              required: [operationName, query, variables]
+              properties:
+                operationName: {type: string, enum: [GetUserLibrary]}
+                query: {type: string}
+                variables:
+                  type: object
+                  required: [userLogin, params]
+                  properties:
+                    userLogin: {type: string, description: Публичный псевдоним в Яндекс Книгах}
+                    params:
+                      type: object
+                      properties:
+                        state: {type: string, example: ALL}
+                        contentFilter: {type: string, example: TEXTBOOK}
+                        step: {type: integer, example: 20}
+                        cursor: {type: string, example: ""}
+      responses:
+        "200":
+          description: Проверяйте errors до чтения data.user.library.books.page
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  errors: {type: array, items: {type: object}}
+                  data:
+                    type: object
+                    nullable: true
+                    properties:
+                      user:
+                        type: object
+                        nullable: true
+                        properties:
+                          library:
+                            type: object
+                            properties:
+                              books:
+                                type: object
+                                properties:
+                                  cursor: {type: string, nullable: true}
+                                  page:
+                                    type: array
+                                    items:
+                                      type: object
+                                      properties:
+                                        __typename: {type: string}
+                                        book:
+                                          type: object
+                                          properties:
+                                            uuid: {type: string}
+                                            name: {type: string}
+
   /node-api/p-graphql/:
     servers:
       - url: https://books.yandex.ru
@@ -1444,6 +1519,51 @@ paths:
           $ref: "#/components/responses/Unauthorized"
 
   /profile/library_cards/{uuid}:
+    get:
+      operationId: getLibraryCard
+      summary: Карточка по UUID записи библиотеки
+      tags:
+      - Личная библиотека
+      security:
+      - AuthToken: []
+      description: Передавайте library_cards[].uuid из GET /profile/library_cards, а не идентификатор книги.
+      x-verified-status: live
+      x-verified-date: "2026-12-17"
+      x-source: https://github.com/ioannde/kindle-yaknigi-client/blob/e4d5e68e692a9757c78df97797481233640c151d/koreader/yaknigi.koplugin/yaknigi/api.lua
+      parameters:
+      - $ref: '#/components/parameters/Uuid'
+      responses:
+        '200':
+          description: Карточка по UUID записи библиотеки
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  library_card:
+                    $ref: '#/components/schemas/LibraryCard'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    patch:
+      operationId: patchLibraryCard
+      summary: Частично обновить карточку
+      tags:
+      - Личная библиотека
+      security:
+      - AuthToken: []
+      x-verified-status: third-party
+      x-source: https://github.com/litvaerickson-spec/onyx-yandex-books/blob/e0170d5861fd7f88d7fe7ce148f946781102586d/app/src/main/java/com/onyx/yandexbooks/core/api/YandexBooksApiClient.java
+      parameters:
+      - $ref: '#/components/parameters/Uuid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CardUpdate'
+      responses:
+        default:
+          description: Запрос не выполнялся. Статус и тело ответа не подтверждены.
     put:
       operationId: updateLibraryCard
       summary: Изменить карточку (прогресс чтения, приватность)
@@ -1726,22 +1846,19 @@ paths:
       operationId: updateBookshelf
       summary: Редактировать полку
       tags: [Полки]
-      description: |
-        Не проверялось вживую (мутирующая операция). Тело не подтверждено —
-        по аналогии с `createBookshelf` (multipart, те же поля, все
-        необязательные при редактировании).
+      description: Клиент отправляет заголовок, описание и видимость вместе. Сохраните текущие значения при переименовании.
       security: [{AuthToken: []}]
-      x-verified-status: extrapolated
-      x-source: "по аналогии с createBookshelf (multipart, те же поля, все необязательные)"
+      x-verified-status: third-party
+      x-source: https://github.com/ioannde/kindle-yaknigi-client/blob/e4d5e68e692a9757c78df97797481233640c151d/koreader/yaknigi.koplugin/yaknigi/api.lua
       parameters:
         - $ref: "#/components/parameters/Uuid"
+        - {name: complete_topics, in: query, schema: {type: boolean}, example: true}
       requestBody:
         required: false
         content:
           multipart/form-data:
             schema:
               type: object
-              x-source: "не подтверждено; предположение по аналогии с createBookshelf"
               properties:
                 bookshelf[title]:
                   type: string
@@ -1829,12 +1946,10 @@ paths:
       operationId: addPostToBookshelf
       summary: Добавить книгу на полку
       tags: [Полки]
-      description: |
-        Не проверялось вживую (мутирующая операция). Тело не подтверждено —
-        по аналогии с `addBookToLibrary` (`{book_uuid}`).
+      description: Форма из kindle-yaknigi-client. Запрос изменяет полку и не проверялся вживую.
       security: [{AuthToken: []}]
-      x-verified-status: extrapolated
-      x-source: "по аналогии с addBookToLibrary ({book_uuid})"
+      x-verified-status: third-party
+      x-source: https://github.com/ioannde/kindle-yaknigi-client/blob/e4d5e68e692a9757c78df97797481233640c151d/koreader/yaknigi.koplugin/yaknigi/api.lua
       parameters:
         - $ref: "#/components/parameters/Uuid"
       requestBody:
@@ -1843,11 +1958,19 @@ paths:
           application/json:
             schema:
               type: object
-              x-source: "не подтверждено; предположение по аналогии с addBookToLibrary"
+              description: Предположение по аналогии с addBookToLibrary. В клиенте Kindle используется форма ниже.
+              x-verified-status: extrapolated
+              x-source: addBookToLibrary
               properties:
-                book_uuid:
-                  type: string
+                book_uuid: {type: string}
               required: [book_uuid]
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                post[resource_name]: {type: string, example: book}
+                post[resource_uuid]: {type: string}
+                post[annotation]: {type: string}
       responses:
         "200":
           description: Добавлено
@@ -2354,6 +2477,37 @@ paths:
                       $ref: "#/components/schemas/Audiobook"
 
   /books/{uuid}/quotes:
+    post:
+      operationId: createQuote
+      summary: Создать цитату в книге
+      tags:
+      - Достижения и рецензии
+      security:
+      - AuthToken: []
+      description: Видимость по умолчанию не проверена. Не используйте для приватных заметок без проверки.
+      x-verified-status: third-party
+      x-source: https://github.com/litvaerickson-spec/onyx-yandex-books/blob/e0170d5861fd7f88d7fe7ce148f946781102586d/app/src/main/java/com/onyx/yandexbooks/core/api/YandexBooksApiClient.java
+      parameters:
+      - $ref: '#/components/parameters/Uuid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                quote:
+                  type: object
+                  properties:
+                    content:
+                      type: string
+                    comment:
+                      type: string
+                    cfi:
+                      type: string
+      responses:
+        default:
+          description: Запрос не выполнялся. Статус и тело ответа не подтверждены.
     get:
       operationId: getBookQuotes
       summary: Цитаты из книги
@@ -2381,6 +2535,51 @@ paths:
                       $ref: "#/components/schemas/Quote"
 
   /quotes/{uuid}:
+    put:
+      operationId: updateQuote
+      summary: Изменить цитату
+      tags:
+      - Достижения и рецензии
+      security:
+      - AuthToken: []
+      description: Поля показаны частично. Клиент передаёт цитату целиком. Синтаксис поля приватности не подтверждён,
+        при перезаписи есть риск публикации.
+      x-verified-status: third-party
+      x-source: https://github.com/ioannde/kindle-yaknigi-client/blob/e4d5e68e692a9757c78df97797481233640c151d/koreader/yaknigi.koplugin/yaknigi/api.lua
+      parameters:
+      - $ref: '#/components/parameters/Uuid'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                quote[content]:
+                  type: string
+                quote[comment]:
+                  type: string
+                quote[cfi]:
+                  type: string
+                quote[color]:
+                  type: integer
+      responses:
+        default:
+          description: Запрос не выполнялся. Статус и тело ответа не подтверждены.
+    delete:
+      operationId: deleteQuote
+      summary: Удалить цитату
+      tags:
+      - Достижения и рецензии
+      security:
+      - AuthToken: []
+      x-verified-status: third-party
+      x-source: https://github.com/ioannde/kindle-yaknigi-client/blob/e4d5e68e692a9757c78df97797481233640c151d/koreader/yaknigi.koplugin/yaknigi/api.lua
+      parameters:
+      - $ref: '#/components/parameters/Uuid'
+      responses:
+        default:
+          description: Запрос не выполнялся. Статус и тело ответа не подтверждены.
     get:
       operationId: getQuote
       summary: Цитата по UUID
@@ -2552,6 +2751,609 @@ paths:
                     items:
                       $ref: "#/components/schemas/Series"
 
+  /authors/{uuid}/audiobooks:
+    get:
+      operationId: getAuthorAudiobooks
+      summary: Аудиокниги по роли участника
+      tags:
+      - Каталог
+      security: []
+      description: Проверено с role=author. Без role получен HTTP 422.
+      x-verified-status: live
+      x-verified-date: "2026-12-17"
+      x-source: https://github.com/Rennats/YaBooks_downloader/blob/5ac1f259ab51a9d536e96046902aaa9253547480/src/config.py
+      parameters:
+      - $ref: '#/components/parameters/Uuid'
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PerPage'
+      - name: role
+        in: query
+        schema:
+          type: string
+          enum:
+          - author
+          - translator
+          - narrator
+          - illustrator
+          - publisher
+        required: true
+      responses:
+        '200':
+          description: Аудиокниги по роли участника
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  audiobooks:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Audiobook'
+        '422':
+          description: Не указана роль или значение не поддерживается
+  /authors/{uuid}/comicbooks:
+    get:
+      operationId: getAuthorComicbooks
+      summary: Комиксы по роли участника
+      tags:
+      - Каталог
+      security: []
+      description: Проверено с role=author. Без role получен HTTP 422.
+      x-verified-status: live
+      x-verified-date: "2026-12-17"
+      x-source: https://github.com/Rennats/YaBooks_downloader/blob/5ac1f259ab51a9d536e96046902aaa9253547480/src/config.py
+      parameters:
+      - $ref: '#/components/parameters/Uuid'
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PerPage'
+      - name: role
+        in: query
+        schema:
+          type: string
+          enum:
+          - author
+          - translator
+          - narrator
+          - illustrator
+          - publisher
+        required: true
+      responses:
+        '200':
+          description: Комиксы по роли участника
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  comicbooks:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Comicbook'
+        '422':
+          description: Не указана роль или значение не поддерживается
+  /topics/{uuid}/bookshelves:
+    get:
+      operationId: getTopicBookshelves
+      summary: Книжные полки по теме
+      tags:
+      - Каталог
+      security: []
+      description: UUID темы из /catalog. Вместе с bookshelves приходит объект meta.
+      x-verified-status: live
+      x-verified-date: "2026-12-17"
+      x-source: https://github.com/litvaerickson-spec/onyx-yandex-books/blob/e0170d5861fd7f88d7fe7ce148f946781102586d/app/src/main/java/com/onyx/yandexbooks/core/api/YandexBooksApiClient.java
+      parameters:
+      - $ref: '#/components/parameters/Uuid'
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: Книжные полки по теме
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  bookshelves:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Bookshelf'
+  /profile/audiobooks:
+    get:
+      operationId: getMyAudiobooks
+      summary: Аудиокниги текущего пользователя
+      tags:
+      - Личная библиотека
+      security:
+      - AuthToken: []
+      x-verified-status: live
+      x-verified-date: "2026-12-17"
+      x-source: https://github.com/VenskijNick/yandex-books-desktop/blob/a2b3e4b526f03d19cc7fd347b5024a80a6ff30e9/src/main/api/bookmate.ts
+      parameters:
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: Аудиокниги текущего пользователя
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  audiobooks:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Audiobook'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /profile/uploads:
+    get:
+      operationId: getMyUploads
+      summary: Загруженные пользователем файлы
+      tags:
+      - Личная библиотека
+      security:
+      - AuthToken: []
+      description: Подтверждён массив uploads. Поля отдельных записей не проверены.
+      x-verified-status: live
+      x-verified-date: "2026-12-17"
+      x-source: https://github.com/litvaerickson-spec/onyx-yandex-books/blob/e0170d5861fd7f88d7fe7ce148f946781102586d/app/src/main/java/com/onyx/yandexbooks/core/api/YandexBooksApiClient.java
+      parameters:
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: Загруженные пользователем файлы
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  uploads:
+                    type: array
+                    items:
+                      type: object
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /profile/bookshelves/following:
+    get:
+      operationId: getFollowedBookshelves
+      summary: Полки, на которые подписан пользователь
+      tags:
+      - Полки
+      security:
+      - AuthToken: []
+      description: Ответ содержит bookshelves и meta. Собственные полки доступны через /profile/bookshelves.
+      x-verified-status: live
+      x-verified-date: "2026-12-17"
+      x-source: https://github.com/ioannde/kindle-yaknigi-client/blob/e4d5e68e692a9757c78df97797481233640c151d/koreader/yaknigi.koplugin/yaknigi/api.lua
+      parameters:
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: Полки, на которые подписан пользователь
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  bookshelves:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Bookshelf'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /quotes/incremental_sync:
+    get:
+      operationId: syncQuotes
+      summary: Изменения цитат
+      tags:
+      - Достижения и рецензии
+      security:
+      - AuthToken: []
+      description: Проверена начальная выборка с changes_count=0. Клиент продолжает с максимального changes_count
+        и останавливается, если значение не растёт. Удалённые элементы могут содержать только служебные поля.
+      x-verified-status: live
+      x-verified-date: "2026-12-17"
+      x-source: https://github.com/ioannde/kindle-yaknigi-client/blob/e4d5e68e692a9757c78df97797481233640c151d/koreader/yaknigi.koplugin/yaknigi/api.lua
+      parameters:
+      - name: changes_count
+        in: query
+        schema:
+          type: integer
+          minimum: 0
+          example: 0
+      responses:
+        '200':
+          description: Изменения цитат
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  quotes:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AnnotationChange'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /bookmarks/incremental_sync:
+    get:
+      operationId: syncBookmarks
+      summary: Изменения закладок
+      tags:
+      - Достижения и рецензии
+      security:
+      - AuthToken: []
+      description: Проверена начальная выборка с changes_count=0. Клиент продолжает с максимального changes_count
+        и останавливается, если значение не растёт. Удалённые элементы могут содержать только служебные поля.
+      x-verified-status: live
+      x-verified-date: "2026-12-17"
+      x-source: https://github.com/ioannde/kindle-yaknigi-client/blob/e4d5e68e692a9757c78df97797481233640c151d/koreader/yaknigi.koplugin/yaknigi/api.lua
+      parameters:
+      - name: changes_count
+        in: query
+        schema:
+          type: integer
+          minimum: 0
+          example: 0
+      responses:
+        '200':
+          description: Изменения закладок
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  bookmarks:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AnnotationChange'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /profile/books/{uuid}/quotes_export:
+    get:
+      operationId: exportBookQuotes
+      summary: Экспорт цитат книги (наблюдался HTTP 500)
+      tags:
+      - Достижения и рецензии
+      security:
+      - AuthToken: []
+      description: С токеном на EyUhheJW все три формата вернули HTTP 500. Успешный экспорт книги с собственными
+        цитатами не подтверждён.
+      x-verified-status: live
+      x-verified-date: "2026-12-17"
+      x-source: https://github.com/zhenya-yadlovskij/yandex-book-api-ts/blob/de286a5f6be259e1b065e6e18ae6489944e57f2e/src/client/YandexBookClient.ts
+      parameters:
+      - $ref: '#/components/parameters/Uuid'
+      - name: format
+        in: query
+        schema:
+          type: string
+          enum:
+          - csv
+          - markdown
+          - html
+        required: true
+      responses:
+        '500':
+          description: Ошибка сервера на проверенной книге
+  /books/{uuid}/state:
+    get:
+      operationId: getBookStateFallback
+      summary: Запасной путь для прогресса (получен HTTP 404)
+      tags:
+      - Личная библиотека
+      security:
+      - AuthToken: []
+      description: С токеном на EyUhheJW получен HTTP 404. Используйте GetTextbookProgress.
+      x-verified-status: live
+      x-verified-date: "2026-12-17"
+      x-source: https://github.com/litvaerickson-spec/onyx-yandex-books/blob/e0170d5861fd7f88d7fe7ce148f946781102586d/app/src/main/java/com/onyx/yandexbooks/core/api/YandexBooksApiClient.java
+      parameters:
+      - $ref: '#/components/parameters/Uuid'
+      responses:
+        '404':
+          description: Состояние не получено
+  /bookshelves/{uuid}/followers:
+    post:
+      operationId: followBookshelf
+      summary: Подписаться на полку
+      tags:
+      - Полки
+      security:
+      - AuthToken: []
+      x-verified-status: third-party
+      x-source: https://github.com/ioannde/kindle-yaknigi-client/blob/e4d5e68e692a9757c78df97797481233640c151d/koreader/yaknigi.koplugin/yaknigi/api.lua
+      parameters:
+      - $ref: '#/components/parameters/Uuid'
+      responses:
+        default:
+          description: Запрос не выполнялся. Статус и тело ответа не подтверждены.
+    delete:
+      operationId: unfollowBookshelf
+      summary: Отписаться от полки
+      tags:
+      - Полки
+      security:
+      - AuthToken: []
+      x-verified-status: third-party
+      x-source: https://github.com/ioannde/kindle-yaknigi-client/blob/e4d5e68e692a9757c78df97797481233640c151d/koreader/yaknigi.koplugin/yaknigi/api.lua
+      parameters:
+      - $ref: '#/components/parameters/Uuid'
+      responses:
+        default:
+          description: Запрос не выполнялся. Статус и тело ответа не подтверждены.
+  /posts/{uuid}:
+    delete:
+      operationId: deletePostByUuid
+      summary: Убрать пост с полки по UUID поста
+      tags:
+      - Полки
+      security:
+      - AuthToken: []
+      x-verified-status: third-party
+      x-source: https://github.com/ioannde/kindle-yaknigi-client/blob/e4d5e68e692a9757c78df97797481233640c151d/koreader/yaknigi.koplugin/yaknigi/api.lua
+      parameters:
+      - $ref: '#/components/parameters/Uuid'
+      responses:
+        default:
+          description: Запрос не выполнялся. Статус и тело ответа не подтверждены.
+  /profile/library_cards/by_checksum:
+    post:
+      operationId: checkUploadChecksum
+      summary: Проверить наличие файла по контрольным суммам
+      tags:
+      - Личная библиотека
+      security:
+      - AuthToken: []
+      description: Клиент отправляет SHA-1 и MD5 в верхнем регистре и is_public=false. Возможные побочные эффекты
+        не проверены.
+      x-verified-status: third-party
+      x-source: https://github.com/ioannde/kindle-yaknigi-client/blob/e4d5e68e692a9757c78df97797481233640c151d/koreader/yaknigi.koplugin/yaknigi/api.lua
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                sha1:
+                  type: string
+                md5:
+                  type: string
+                is_public:
+                  type: boolean
+      responses:
+        default:
+          description: Запрос не выполнялся. Статус и тело ответа не подтверждены.
+  /books/{uuid}/bookmarks:
+    post:
+      operationId: createBookmark
+      summary: Создать закладку в книге
+      tags:
+      - Достижения и рецензии
+      security:
+      - AuthToken: []
+      x-verified-status: third-party
+      x-source: https://github.com/ioannde/kindle-yaknigi-client/blob/e4d5e68e692a9757c78df97797481233640c151d/koreader/yaknigi.koplugin/yaknigi/api.lua
+      parameters:
+      - $ref: '#/components/parameters/Uuid'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                bookmark[cfi]:
+                  type: string
+                bookmark[content]:
+                  type: string
+                bookmark[progress]:
+                  type: number
+      responses:
+        default:
+          description: Запрос не выполнялся. Статус и тело ответа не подтверждены.
+  /bookmarks/{uuid}:
+    delete:
+      operationId: deleteBookmark
+      summary: Удалить закладку
+      tags:
+      - Достижения и рецензии
+      security:
+      - AuthToken: []
+      x-verified-status: third-party
+      x-source: https://github.com/ioannde/kindle-yaknigi-client/blob/e4d5e68e692a9757c78df97797481233640c151d/koreader/yaknigi.koplugin/yaknigi/api.lua
+      parameters:
+      - $ref: '#/components/parameters/Uuid'
+      responses:
+        default:
+          description: Запрос не выполнялся. Статус и тело ответа не подтверждены.
+  /profile/audio_cards:
+    post:
+      operationId: createAudioCard
+      summary: Добавить аудиокнигу в библиотеку
+      tags:
+      - Личная библиотека
+      security:
+      - AuthToken: []
+      x-verified-status: third-party
+      x-source: https://github.com/VenskijNick/yandex-books-desktop/blob/a2b3e4b526f03d19cc7fd347b5024a80a6ff30e9/src/main/api/bookmate.ts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                audio_card:
+                  type: object
+                  properties:
+                    audiobook_uuid:
+                      type: string
+      responses:
+        default:
+          description: Запрос не выполнялся. Статус и тело ответа не подтверждены.
+  /profile/audio_cards/{uuid}:
+    put:
+      operationId: updateAudioCard
+      summary: Обновить состояние аудиокниги
+      tags:
+      - Личная библиотека
+      security:
+      - AuthToken: []
+      description: Клиент использует секунды от начала аудиокниги для progress. Единицы не проверены.
+      x-verified-status: third-party
+      x-source: https://github.com/VenskijNick/yandex-books-desktop/blob/a2b3e4b526f03d19cc7fd347b5024a80a6ff30e9/src/main/api/bookmate.ts
+      parameters:
+      - $ref: '#/components/parameters/Uuid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                audio_card:
+                  type: object
+                  properties:
+                    progress:
+                      type: integer
+                    state:
+                      type: string
+      responses:
+        default:
+          description: Запрос не выполнялся. Статус и тело ответа не подтверждены.
+    delete:
+      operationId: deleteAudioCard
+      summary: Удалить карточку аудиокниги
+      tags:
+      - Личная библиотека
+      security:
+      - AuthToken: []
+      x-verified-status: third-party
+      x-source: https://github.com/VenskijNick/yandex-books-desktop/blob/a2b3e4b526f03d19cc7fd347b5024a80a6ff30e9/src/main/api/bookmate.ts
+      parameters:
+      - $ref: '#/components/parameters/Uuid'
+      responses:
+        default:
+          description: Запрос не выполнялся. Статус и тело ответа не подтверждены.
+  /profile/uploads/{uuid}:
+    delete:
+      operationId: deleteProfileUpload
+      summary: Удалить загруженную книгу
+      tags:
+      - Личная библиотека
+      security:
+      - AuthToken: []
+      x-verified-status: third-party
+      x-source: https://github.com/litvaerickson-spec/onyx-yandex-books/blob/e0170d5861fd7f88d7fe7ce148f946781102586d/app/src/main/java/com/onyx/yandexbooks/core/api/YandexBooksApiClient.java
+      parameters:
+      - $ref: '#/components/parameters/Uuid'
+      responses:
+        default:
+          description: Запрос не выполнялся. Статус и тело ответа не подтверждены.
+  /uploads/{uuid}:
+    delete:
+      operationId: deleteUploadFallback
+      summary: Удалить загруженную книгу (запасной путь)
+      tags:
+      - Личная библиотека
+      security:
+      - AuthToken: []
+      x-verified-status: third-party
+      x-source: https://github.com/litvaerickson-spec/onyx-yandex-books/blob/e0170d5861fd7f88d7fe7ce148f946781102586d/app/src/main/java/com/onyx/yandexbooks/core/api/YandexBooksApiClient.java
+      parameters:
+      - $ref: '#/components/parameters/Uuid'
+      responses:
+        default:
+          description: Запрос не выполнялся. Статус и тело ответа не подтверждены.
+  /books/{uuid}/progress:
+    post:
+      operationId: sendBookProgress
+      summary: Запасной способ записи прогресса
+      tags:
+      - Личная библиотека
+      security:
+      - AuthToken: []
+      x-verified-status: third-party
+      x-source: https://github.com/litvaerickson-spec/onyx-yandex-books/blob/e0170d5861fd7f88d7fe7ce148f946781102586d/app/src/main/java/com/onyx/yandexbooks/core/api/YandexBooksApiClient.java
+      parameters:
+      - $ref: '#/components/parameters/Uuid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                percent:
+                  type: number
+                reading_progress:
+                  type: number
+                chapter_index:
+                  type: integer
+                paragraph_index:
+                  type: integer
+                cfi:
+                  type: string
+                document_uuid:
+                  type: string
+                timestamp:
+                  type: integer
+      responses:
+        default:
+          description: Запрос не выполнялся. Статус и тело ответа не подтверждены.
+  /profile/library_cards/bulk:
+    patch:
+      operationId: patchLibraryCards
+      summary: Пакетное обновление карточек
+      tags:
+      - Личная библиотека
+      security:
+      - AuthToken: []
+      x-verified-status: third-party
+      x-source: https://github.com/litvaerickson-spec/onyx-yandex-books/blob/e0170d5861fd7f88d7fe7ce148f946781102586d/app/src/main/java/com/onyx/yandexbooks/core/api/YandexBooksApiClient.java
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                library_cards:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/CardUpdate'
+      responses:
+        default:
+          description: Запрос не выполнялся. Статус и тело ответа не подтверждены.
+    put:
+      operationId: putLibraryCards
+      summary: Пакетное обновление карточек
+      tags:
+      - Личная библиотека
+      security:
+      - AuthToken: []
+      x-verified-status: third-party
+      x-source: https://github.com/litvaerickson-spec/onyx-yandex-books/blob/e0170d5861fd7f88d7fe7ce148f946781102586d/app/src/main/java/com/onyx/yandexbooks/core/api/YandexBooksApiClient.java
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                library_cards:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/CardUpdate'
+      responses:
+        default:
+          description: Запрос не выполнялся. Статус и тело ответа не подтверждены.
+
   /catalog:
     get:
       operationId: getCatalog
@@ -2626,6 +3428,39 @@ components:
         type: integer
 
   schemas:
+    AnnotationChange:
+      type: object
+      properties:
+        uuid:
+          type: string
+        changes_count:
+          type: integer
+        state:
+          type: string
+        item_uuid:
+          type: string
+        cfi:
+          type: string
+        progress:
+          type: number
+        content:
+          type: string
+      description: Общая часть записи синхронизации. Поля содержимого могут отсутствовать, в том числе у удалённых
+        записей.
+    CardUpdate:
+      type: object
+      properties:
+        uuid:
+          type: string
+        book_uuid:
+          type: string
+        state:
+          type: string
+        reading_progress:
+          type: number
+        percent:
+          type: number
+      description: Подмножество полей стороннего клиента. Обязательные поля и шкалы прогресса не подтверждены.
     WebSearchRequest:
       type: object
       required: [operationName, query, variables]
@@ -3596,12 +4431,13 @@ x-graphql:
   checkedOn: "2026-12-17"
   anonymous:
     success: [PersonV2, Publisher, BookRelations, RootShowcases, Showcase, Section]
-    partialWithAuthErrors: [TextBook, AudioBook, ComicBook, TextSerial, EndOfBook]
+    partialWithAuthErrors: [GetTextbookProgress, TextBook, AudioBook, ComicBook, TextSerial, EndOfBook]
     authErrors: [AchievementSections, Goal, FinishedBooksForYear, CalendarDays, GetContentsFromTimestamp]
   authenticated:
     header: Auth-Token
     checkedOn: "2026-12-17"
     success:
+      - GetTextbookProgress
       - AchievementSections
       - Goal
       - FinishedBooksForYear
@@ -3612,3 +4448,31 @@ x-graphql:
       - ComicBook
       - TextSerial
       - EndOfBook
+  progressExampleSource: https://github.com/litvaerickson-spec/onyx-yandex-books/blob/e0170d5861fd7f88d7fe7ce148f946781102586d/app/src/main/java/com/onyx/yandexbooks/core/api/YandexBooksApiClient.java
+  webReads:
+    checkedOn: "2026-12-17"
+    anonymous:
+      GetUserLibrary:
+        path: /graphql-proxy
+        example: examples/web/GetUserLibrary.json
+        result: data.user.library.books.page
+        source: https://github.com/mkrasikoff/epigraph/blob/318282941e2ff0477c0e332b8810d140cb74d359/backend/src/main/resources/static/js/yandex-import.js
+      AudioBookTextPair:
+        path: /node-api/p-graphql/
+        example: examples/web/AudioBookTextPair.json
+        result: data.audioBook.linkedTextbooks
+      TextbookCfiByAudiobookPosition:
+        path: /node-api/bff-graphql-api/
+        example: examples/web/TextbookCfiByAudiobookPosition.json
+        result: data.textbookCfiByAudiobookPosition
+    audioSource: https://github.com/shawnext/BooksVTakt/blob/c79bf0ae075271eb06d96c89761421b9eebb90c8/extension/books.js
+    noProfileWithoutSession: [Viewer]
+    whitelistRejected: [MyBooksUserLibraryBooks, GetTextbookDocUuid]
+  mobileWhitelistRejected:
+    checkedOn: "2026-12-17"
+    anonymous: [GetTextbookDocUuid]
+    authenticated: [GetTextbookDocUuid]
+  mutations:
+    ProgressUpdated:
+      x-verified-status: third-party
+      x-source: https://github.com/ioannde/kindle-yaknigi-client/blob/e4d5e68e692a9757c78df97797481233640c151d/koreader/yaknigi.koplugin/yaknigi/api.lua

@@ -19,10 +19,14 @@ REST-факты (пути, коды ответа, поля моделей) фо�
     - [3.4.1 Свои цитаты, рецензии, уведомления](#341-свои-цитаты-рецензии-уведомления)
   - [3.5 Полки](#35-полки)
   - [3.6 Достижения, рецензии, каталог](#36-достижения-рецензии-каталог)
+    - [3.6.2 Аудиокниги, полки и синхронизация](#362-аудиокниги-полки-и-синхронизация)
   - [3.7 Поля моделей вне OpenAPI](#37-поля-моделей-вне-openapi)
 - [4. GraphQL](#4-graphql)
   - [4.1 GraphQL-шлюз веб-фронта (books.yandex.ru) — подписка на автора](#41-graphql-шлюз-веб-фронта-booksyandexru--подписка-на-автора)
   - [4.2 Публичный веб-поиск](#42-публичный-веб-поиск)
+  - [4.3 Мобильные операции](#43-мобильные-операции)
+  - [4.4 Позиция чтения и переход от аудио к тексту](#44-позиция-чтения-и-переход-от-аудио-к-тексту)
+  - [4.5 Публичная библиотека](#45-публичная-библиотека)
 - [5. Подводные камни](#5-подводные-камни)
 - [6. Не покрыто / не существует](#6-не-покрыто--не-существует)
 - [7. Источники](#7-источники)
@@ -39,6 +43,8 @@ REST-факты (пути, коды ответа, поля моделей) фо�
 | `https://reader.bookmate.com/p/api/v5` | Тот же REST, веб-ридер международного Bookmate |
 | `https://bookmate.com/p/api/v5` | REST через основной домен (cookie-авторизация) |
 | `https://books.yandex.ru` | Веб-фронт Яндекс Книг, ссылки `/books/{uuid}`; отвечает напрямую (без редиректа на `reader.bookmate.com`) на `/reader/p/api/v5/metadata_secret`, `/p/api/v5/books/{uuid}/metadata/v4`, `/p/a/4/d/{document_uuid}/contents/OEBPS/{href}` — с cookie `Session_id`, без OAuth-токена |
+| `https://books.yandex.ru/graphql-proxy` | Веб-библиотека по псевдониму, §4.5 |
+| `https://books.yandex.ru/node-api/bff-graphql-api/` | Позиция в тексте по времени аудио, §4.4 |
 | `https://books.yandex.ru/node-api/p-graphql/` | GraphQL-прокси веб-фронта (Next.js BFF, same-origin), отдельный от мобильного шлюза, свой вайтлист операций |
 
 `/api/v5/...`, `/p/api/v5/...`, `/p/a/4/...` — один бэкенд за разными префиксами в пределах одного сервиса.
@@ -248,6 +254,33 @@ GET https://books.yandex.ru/p/a/4/d/{document_uuid}/contents/OEBPS/{href}
 
 Для `resource` проверены `books` (EyUhheJW), `audiobooks` (djRwoFRU) и `comicbooks` (UTf4FWAd). Примеры пагинации — `/books/YOW5hChd/episodes?page=1&per_page=2` и `/series/p9Nk0TWB/parts?from=1&order=asc`.
 
+### 3.6.2 Аудиокниги, полки и синхронизация
+
+Проверено 2026-12-17 по [исходникам клиентов](./SOURCES.md). Для публичных запросов использован `api.bookmate.ru/api/v5`, для личных — `api.bookmate.yandex.net/api/v5` с заголовком `Auth-Token`.
+
+| GET без токена | Результат |
+|---|---|
+| `/authors/NeG7YBo0/audiobooks?role=author&per_page=2` | 200, две записи в `audiobooks` |
+| `/authors/fLcldE95/comicbooks?role=author&per_page=2` | 200, две записи в `comicbooks` |
+| `/topics/PNZcAxtW/bookshelves?page=2&per_page=2` | 200, две записи в `bookshelves` и объект `meta` |
+
+Оба пути автора без `role` вернули 422. Допустимые значения из ответа сервера — `author`, `translator`, `narrator`, `illustrator`, `publisher`.
+
+| GET с токеном | Результат |
+|---|---|
+| `/profile/library_cards/{uuid}` | 200, объект `library_card`. Берите `uuid` из записи `library_cards[]` |
+| `/profile/bookshelves/following` | 200, массив `bookshelves` и объект `meta`. Собственные полки запрашиваются отдельно |
+| `/profile/audiobooks` | 200, массив `audiobooks` |
+| `/profile/uploads` | 200, массив `uploads` |
+| `/quotes/incremental_sync?changes_count=0` | 200, массив `quotes`. Записи могут содержать только `uuid`, `changes_count` и `state` |
+| `/bookmarks/incremental_sync?changes_count=0` | 200, массив `bookmarks`, в том числе поля `book_uuid`, `item_uuid`, `cfi`, `progress` |
+| `/books/EyUhheJW/state` | 404. Позицию можно запросить через `GetTextbookProgress` (§4.4) |
+| `/profile/books/EyUhheJW/quotes_export?format=csv` | 500, также для `markdown` и `html`. В выборке не нашлось подходящей собственной цитаты, поэтому поведение на книге с личными цитатами не установлено |
+
+Для синхронизации храните отдельный счётчик для каждого списка. Клиент Kindle начинает с нуля, применяет изменения по `uuid` с учётом `state` и передаёт максимальный `changes_count` в следующий запрос. Остановитесь, если счётчик не вырос. Вживую проверена первая страница обоих списков.
+
+**Запись данных.** В OpenAPI добавлены формы цитат и закладок, подписки на полки, изменения карточек и прогресса, работа с загрузками. Эти запросы взяты из клиентов и отмечены `third-party`. Они не выполнялись. У некоторых клиентов это запасные пути на случай ошибки основного метода. Не полагайтесь на видимость цитаты по умолчанию и не повторяйте автоматически запросы записи при неоднозначном ответе.
+
 ### 3.7 Поля моделей вне OpenAPI
 
 Сущности без отдельной схемы в OpenAPI:
@@ -362,6 +395,36 @@ curl -sS https://api-gateway.bookmate.yandex.net/graphql -H 'Content-Type: appli
 
 Проверяйте `errors` даже при HTTP 200. UUID разделов могут меняться. Для свежих данных возьмите `data.rootShowcases.children[].uuid`, передайте в `showcaseParamsInput.uuid`, затем выберите раздел из `data.showcase.items.page` и заполните `sectionParamsInput.uuid`.
 
+### 4.4 Позиция чтения и переход от аудио к тексту
+
+Проверено 2026-12-17. Для [GetTextbookProgress](./examples/mobile/GetTextbookProgress.json) используйте мобильный шлюз и `Auth-Token`. На книге `EyUhheJW` получен HTTP 200 без GraphQL-ошибок с полем `data.textBook.document.currentPosition`. Позиция может быть `null`. Без токена оба шлюза (мобильный и веб `p-graphql`) вернули ошибку авторизации внутри HTTP 200.
+
+Два запроса [BooksVTakt](./examples/web/LICENSE) работают без токена и cookie. Примеры составляют пару для аудиокниги `djRwoFRU`.
+
+```bash
+curl -fsS https://books.yandex.ru/node-api/p-graphql/ -H 'Content-Type: application/json' -H 'Apollo-Require-Preflight: true' --data-binary @examples/web/AudioBookTextPair.json
+curl -fsS https://books.yandex.ru/node-api/bff-graphql-api/ -H 'Content-Type: application/json' -H 'Apollo-Require-Preflight: true' --data-binary @examples/web/TextbookCfiByAudiobookPosition.json
+```
+
+1. Передайте UUID аудиокниги в `AudioBookTextPair`. Из `data.audioBook` возьмите `document.uuid` и `linkedTextbooks[0].document.uuid`. Если подходящего текста нет, второй запрос пропустите.
+2. Передайте эти идентификаторы как `audiobookDocumentUuid` и `textbookDocumentUuid`. Для `seconds=60` получена непустая строка EPUB CFI в `data.textbookCfiByAudiobookPosition`. При смене книги обновите оба идентификатора. Для обоих ответов проверяйте `errors`.
+
+**Ограничения.** Мобильный шлюз с токеном и без него, а также анонимный веб-шлюз `p-graphql` отклонили документ `GetTextbookDocUuid` из Onyx с ошибкой `Whitelist: query not found`. Веб-шлюз так же отклонил анонимный `MyBooksUserLibraryBooks` из OmniReader. Запрос `Viewer` к `bff-graphql-api` без сессии вернул `userProfile: null`. Эти результаты относятся к конкретным документам и условиям авторизации.
+
+Мутация `ProgressUpdated` из Kindle передаёт массив `textbookProgresses` или `textSerialProgresses` с UUID книги и документа, диапазоном CFI, временем и идентификатором сеанса. Для сериала клиент добавляет `episodeUuid`. Мутация меняет позицию чтения на других устройствах, поэтому проверена только по исходному коду.
+
+### 4.5 Публичная библиотека
+
+[GetUserLibrary](./examples/web/GetUserLibrary.json) из [Epigraph](https://github.com/mkrasikoff/epigraph/blob/318282941e2ff0477c0e332b8810d140cb74d359/backend/src/main/resources/static/js/yandex-import.js) работает через `POST https://books.yandex.ru/graphql-proxy`. Проверено без cookie и токена 2026-12-17. Замените `REPLACE_WITH_PUBLIC_LOGIN` публичным псевдонимом профиля. Сохраните исходный текст `query` с пробелами и переносами. Сокращённый запрос вернул HTTP 200 с ошибкой белого списка.
+
+```bash
+curl -fsS https://books.yandex.ru/graphql-proxy -H 'Content-Type: application/json' --data-binary @examples/web/GetUserLibrary.json
+```
+
+При `state=ALL`, `contentFilter=TEXTBOOK`, `step=20` и пустом начальном `cursor` получены две страницы по 20 книг без пересечения `book.uuid`. Если нет `errors`, читайте `data.user.library.books.page`, подставляйте `data.user.library.books.cursor` в `variables.params.cursor`. Остановитесь при пустом списке, пустом или повторившемся курсоре.
+
+В том же клиенте экспорт CSV идёт через `GET https://books.yandex.ru/reader/p/api/v5/profile/books/{uuid}/quotes_export?format=csv` с веб-сессией. Без неё получен 401. Экспорт с cookie не проверялся. Результат с OAuth на мобильном REST-хосте указан в §3.6.2.
+
 ## 5. Подводные камни
 
 - **Шифрование метаданных.** `books/{uuid}/metadata/v4` возвращает поля-массивы байт, AES-CBC. Ключ (`secret`) — base64 из `client_params` HTML-страницы `https://reader.bookmate.com/{bookid}`; IV — первые 16 байт, паддинг PKCS-подобный.
@@ -377,7 +440,7 @@ curl -sS https://api-gateway.bookmate.yandex.net/graphql -H 'Content-Type: appli
 
 ## 6. Не покрыто / не существует
 
-- Создание и удаление цитат и рецензий — чтение работает (`/profile/quotes`, `/profile/impressions`, §3.4.1), путь записи не найден.
+- Создание и удаление рецензий не проверены. Для записи цитат есть только сведения из клиентов (§3.6.2).
 - Подписка/отписка на авторов через REST не существует (`/profile/subscriptions`, `/profile/followings`, `/profile/followers` → `404` на GET и на POST/PUT); GraphQL-мутация на мобильном шлюзе (`api-gateway.bookmate.yandex.net/graphql`) тоже не проходит вайтлист. Рабочий путь — `SubscribeToPerson` на BFF веб-фронта, §4.1.
 - Подборки и рекомендации главной страницы (`/main`, `/main_screen`, `/widgets`, `/collections`, `/recommendations`) не найдены в REST. Витрины доступны через мобильный GraphQL (§4.3).
 - Платёжные и подписочные ручки не существуют (`/profile/payments`, `/profile/subscription`); `/profile/access_levels` (§3.1) показывает только текущий уровень доступа.
@@ -388,6 +451,8 @@ curl -sS https://api-gateway.bookmate.yandex.net/graphql -H 'Content-Type: appli
 ---
 
 ## 7. Источники
+
+[Обзор репозиториев и ревизии проверенных клиентов](./SOURCES.md).
 
 Публичный веб-клиент Яндекс Книг: [операция Search](https://yastatic.net/s3/bookmate/frontend_next/_next/static/chunks/1d_88wskjy59k.js)
 и [преобразование запроса перед отправкой](https://yastatic.net/s3/bookmate/frontend_next/_next/static/chunks/42_cv4t06if2v.js).
