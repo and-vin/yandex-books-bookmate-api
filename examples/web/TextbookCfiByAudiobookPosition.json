@@ -1,0 +1,9 @@
+{
+  "query": "query TextbookCfiByAudiobookPosition($audiobookDocumentUuid: String!, $textbookDocumentUuid: String!, $seconds: Int!) @bff {\n  textbookCfiByAudiobookPosition(\n    audiobookDocumentUuid: $audiobookDocumentUuid\n    textbookDocumentUuid: $textbookDocumentUuid\n    seconds: $seconds\n  )\n}",
+  "operationName": "TextbookCfiByAudiobookPosition",
+  "variables": {
+    "audiobookDocumentUuid": "01a607bd-4da3-47c2-bcf0-8bf6f57c82cd",
+    "textbookDocumentUuid": "bC4wuCXX",
+    "seconds": 60
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "query": "query AudioBookTextPair($uuid: ID!) {\n  audioBook(uuid: $uuid) {\n    document {\n      uuid\n      __typename\n    }\n    linkedTextbooks {\n      book {\n        initUuid\n        __typename\n      }\n      document {\n        uuid\n        __typename\n      }\n      __typename\n    }\n    __typename\n  }\n}",
+  "operationName": "AudioBookTextPair",
+  "variables": {
+    "uuid": "djRwoFRU"
+  }
+}

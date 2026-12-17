@@ -13,6 +13,7 @@ An unofficial, reverse-engineered reference for the Yandex Books / Bookmate REST
 
 ## What's here
 
+- **[`examples/web/`](./examples/web/)** — Audio-to-text position examples and [client survey](./SOURCES.md) ([API.md §4.4](./API.md#44-позиция-чтения-и-переход-от-аудио-к-тексту)).
 - **[`examples/mobile/`](./examples/mobile/)** — Mobile GraphQL requests and anonymous verification results ([API.md §4.3](./API.md#43-мобильные-операции)).
 - **[`examples/search.json`](./examples/search.json)** — ready-to-send anonymous web GraphQL search. Change `variables`, keep the whitelisted `query` text unchanged. Legacy REST search currently returns `200 {}`; adding authentication does not restore the tested books/authors searches.
 - **[`openapi.yaml`](./openapi.yaml)** — an [OpenAPI 3.0](https://spec.openapis.org/oas/v3.0.3) specification covering REST paths, request/response shapes, and model schemas. Validated with [`openapi-spec-validator`](https://github.com/python-openapi/openapi-spec-validator) and a [consistency check](./scripts/check_openapi_consistency.py) on every push. Every path carries `x-verified-status` (`live` / `extrapolated` / `third-party` / `untested`), so you can tell a fact confirmed against a live response from an assumption carried over from another project.

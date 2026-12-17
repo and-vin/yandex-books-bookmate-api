@@ -1,0 +1,7 @@
+{
+  "query": "\nquery GetTextbookProgress($uuid: ID!) {\n  textBook(uuid: $uuid) {\n    document {\n      currentPosition {\n        cfi {\n          start\n          end\n        }\n      }\n    }\n  }\n}\n",
+  "operationName": "GetTextbookProgress",
+  "variables": {
+    "uuid": "EyUhheJW"
+  }
+}
