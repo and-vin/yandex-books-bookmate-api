@@ -2,6 +2,8 @@
 
 ## 2026-12-17
 
+- Verified all ten mobile queries that returned anonymous authorization errors with an OAuth token. Each returned the expected data without GraphQL errors.
+
 - Verified 22 additional REST reads and documented episode pagination and series ordering.
 - Added 16 mobile GraphQL request examples with separate results for complete responses, partial data and authentication errors.
 

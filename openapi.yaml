@@ -3598,3 +3598,17 @@ x-graphql:
     success: [PersonV2, Publisher, BookRelations, RootShowcases, Showcase, Section]
     partialWithAuthErrors: [TextBook, AudioBook, ComicBook, TextSerial, EndOfBook]
     authErrors: [AchievementSections, Goal, FinishedBooksForYear, CalendarDays, GetContentsFromTimestamp]
+  authenticated:
+    header: Auth-Token
+    checkedOn: "2026-12-17"
+    success:
+      - AchievementSections
+      - Goal
+      - FinishedBooksForYear
+      - CalendarDays
+      - GetContentsFromTimestamp
+      - TextBook
+      - AudioBook
+      - ComicBook
+      - TextSerial
+      - EndOfBook
