@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-27
+
+- Verified 37 public REST operations and two GraphQL Search variants with 44 Kurlo checks. Added a workspace generator and weekly workflow.
+- Documented HTTP 422 for missing author roles, author book pagination and the observed page-local value of `meta.total` on topic bookshelves.
+- Audited 116 OpenAPI operations. 91 carry `live`, 21 `third-party`, 3 `untested` and 1 `extrapolated`. These counts exclude nested schemas.
+
 ## 2026-12-17
 
 - Added 29 REST operations from other clients. Nine returned the expected data, two returned errors and 18 were documented from source only. Recorded the tested inputs and limitations in API.md §3.6.2.

@@ -22,6 +22,20 @@ An unofficial, reverse-engineered reference for the Yandex Books / Bookmate REST
 - **[`CHANGELOG.md`](./CHANGELOG.md)** — record of changes to this documentation.
 - **[`.github/workflows/smoke-test.yml`](./.github/workflows/smoke-test.yml)** — checks live web search for books/authors and independent REST catalog/card requests, on schedule and relevant changes. Requires real results, not just HTTP 200; opens a GitHub issue on failure on `main`.
 
+## Public checks with Kurlo
+
+Generate a fresh workspace with 44 anonymous checks covering 37 REST operations and two variants of web GraphQL Search. Use Python 3.10+ and Node.js 22. Choose a new output directory each time.
+
+```sh
+python -m pip install PyYAML
+python scripts/build_kurlo.py ../books-kurlo
+npx --yes @kurlo/cli@3.4.0 run ../books-kurlo --delay 400 --timeout 20000
+```
+
+Four requests deliberately omit `role` and expect HTTP 422. Tests cover selected response fields. [GitHub Actions](./.github/workflows/kurlo.yml) runs them weekly and on demand.
+
+The [authenticated read checks](.github/workflows/bookmate-reads.yml) run only on manual dispatch. Set the Actions secret `BOOKMATE_TOKEN` in this repository. If no token is available, the summary reports a skip. A rejected token or an unexpected response fails the check.
+
 ## Try public search
 
 From the repository root; no token or cookies required:

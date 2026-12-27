@@ -46,6 +46,10 @@ Machine-oriented shortcut. Source of truth: `openapi.yaml` (contract) and `API.m
 
 `{"error": {"code": N, "message": "..."}}` for most resource errors (`components/schemas/Error` in `openapi.yaml`). Some write endpoints return a flat `{"errors": "..."}` instead — documented per-endpoint, not a general schema.
 
+## Public checks
+
+Generate the anonymous Kurlo workspace with [the README commands](README.md#public-checks-with-kurlo). Edit `scripts/build_kurlo.py` or the original Search fixture to change the checks. The generated workspace needs no token. For author books, audiobooks, comics and series, always pass `role`. For topic bookshelves, never use `meta.total` to calculate the last page (API.md §3.6.2).
+
 ## Verification semantics
 
 `x-verified-status` on an `openapi.yaml` operation, one of:

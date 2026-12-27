@@ -168,6 +168,19 @@ GraphQL добавляет: `Accept: multipart/mixed; deferSpec=20220824, applic
 | GET | `/authors/{uuid}` | Карточка автора |
 | GET | `/authors/{uuid}/books?role=author` | Книги автора в роли `author`/`translator`/`narrator`/`illustrator`/`publisher` — `role` обязателен, без него `422` |
 
+Проверено 2026-12-27. Для списков `books`, `audiobooks`, `comicbooks` и `series`
+по пути `/authors/{uuid}/…` передавайте `role`. Без параметра все четыре метода
+вернули HTTP 422 и одинаковое тело ошибки.
+
+```json
+{"error":{"code":422,"message":"role is missing, role must be one of: author, translator, narrator, illustrator, publisher"}}
+```
+
+С `role=author` все четыре метода вернули HTTP 200 и массив под ключом ресурса.
+Например, запрос `/authors/NeG7YBo0/books?role=author&page=1&per_page=2`
+вернул одну книгу, а на второй странице пришёл пустой массив `books`.
+Обе страницы пришли без `meta`. Проверяйте длину массива перед следующим запросом.
+
 Практика применения:
 
 - выдача может содержать похожие названия; для точного совпадения сравнивайте нормализованные названия и имена авторов на своей стороне;
@@ -225,7 +238,7 @@ GET https://books.yandex.ru/p/a/4/d/{document_uuid}/contents/OEBPS/{href}
 | Метод | Путь | Назначение |
 |---|---|---|
 | GET | `/profile/reading_achievements` | `410 Gone` — отключено на сервере |
-| GET | `/profile/reading_achievements/{year}` | Тот же ресурс |
+| GET | `/profile/reading_achievements/{year}` | Ответ за отдельный год не проверен. Статус 410 предполагается по аналогии с запросом без года. |
 | GET | `/a/4/d/impressions/emotions` | Справочник эмоций для рецензий |
 | GET | `/popular_searches/{lang}?page=1` | Популярные запросы (`ru`, `en`, …) |
 | GET | `/catalog` | `{"topics": [...]}` — дерево тем/жанров, токен не обязателен |
@@ -263,6 +276,14 @@ GET https://books.yandex.ru/p/a/4/d/{document_uuid}/contents/OEBPS/{href}
 | `/authors/NeG7YBo0/audiobooks?role=author&per_page=2` | 200, две записи в `audiobooks` |
 | `/authors/fLcldE95/comicbooks?role=author&per_page=2` | 200, две записи в `comicbooks` |
 | `/topics/PNZcAxtW/bookshelves?page=2&per_page=2` | 200, две записи в `bookshelves` и объект `meta` |
+
+**Пагинация полок темы.** 2026-12-27 на теме `PNZcAxtW` проверены пары
+`(page, per_page)` со значениями `(1, 1)`, `(1, 3)`, `(2, 2)`, `(3, 2)` и `(4, 2)`.
+В каждом ответе `meta.page` и `meta.per_page` повторяли параметры запроса,
+а `meta.total` совпадал с длиной массива `bookshelves`. Например, на странице 2
+при `per_page=2` значение `total` было равно 2, и страницы 3 и 4 тоже содержали
+по две полки. Не вычисляйте число страниц по `meta.total`. Для обхода задайте
+предел запросов и останавливайтесь при пустой странице или повторении UUID полок.
 
 Оба пути автора без `role` вернули 422. Допустимые значения из ответа сервера — `author`, `translator`, `narrator`, `illustrator`, `publisher`.
 
