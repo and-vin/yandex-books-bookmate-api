@@ -1057,13 +1057,15 @@ paths:
       tags: [Анонимные]
       security: []
       x-verified-status: live
-      x-verified-date: "2026-09-03"
+      x-verified-date: "2026-12-27"
       description: |
         Без `role` — `422`, сообщение `role is missing, role must be
         one of: author, translator, narrator, illustrator, publisher`.
         С `role=author` — `200 {"books": [...]}`.
       parameters:
         - $ref: "#/components/parameters/Uuid"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
         - name: role
           in: query
           required: true
@@ -1084,7 +1086,7 @@ paths:
                     items:
                       $ref: "#/components/schemas/Book"
         "422":
-          description: "`role` отсутствует или недопустим"
+          $ref: "#/components/responses/InvalidAuthorRole"
 
   /popular_searches/{lang}:
     get:
@@ -2727,7 +2729,7 @@ paths:
       tags: [Анонимные]
       security: []
       x-verified-status: live
-      x-verified-date: "2026-12-17"
+      x-verified-date: "2026-12-27"
       parameters:
         - $ref: "#/components/parameters/Uuid"
         - $ref: "#/components/parameters/Page"
@@ -2740,7 +2742,7 @@ paths:
             enum: [author, translator, narrator, illustrator, publisher]
       responses:
         "200":
-          description: При role=author получен пустой массив series. Без role сервер возвращает 422
+          description: При role=author получен пустой массив series
           content:
             application/json:
               schema:
@@ -2750,6 +2752,8 @@ paths:
                     type: array
                     items:
                       $ref: "#/components/schemas/Series"
+        "422":
+          $ref: "#/components/responses/InvalidAuthorRole"
 
   /authors/{uuid}/audiobooks:
     get:
@@ -2760,7 +2764,7 @@ paths:
       security: []
       description: Проверено с role=author. Без role получен HTTP 422.
       x-verified-status: live
-      x-verified-date: "2026-12-17"
+      x-verified-date: "2026-12-27"
       x-source: https://github.com/Rennats/YaBooks_downloader/blob/5ac1f259ab51a9d536e96046902aaa9253547480/src/config.py
       parameters:
       - $ref: '#/components/parameters/Uuid'
@@ -2789,8 +2793,9 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/Audiobook'
-        '422':
-          description: Не указана роль или значение не поддерживается
+        "422":
+          $ref: "#/components/responses/InvalidAuthorRole"
+
   /authors/{uuid}/comicbooks:
     get:
       operationId: getAuthorComicbooks
@@ -2800,7 +2805,7 @@ paths:
       security: []
       description: Проверено с role=author. Без role получен HTTP 422.
       x-verified-status: live
-      x-verified-date: "2026-12-17"
+      x-verified-date: "2026-12-27"
       x-source: https://github.com/Rennats/YaBooks_downloader/blob/5ac1f259ab51a9d536e96046902aaa9253547480/src/config.py
       parameters:
       - $ref: '#/components/parameters/Uuid'
@@ -2829,8 +2834,9 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/Comicbook'
-        '422':
-          description: Не указана роль или значение не поддерживается
+        "422":
+          $ref: "#/components/responses/InvalidAuthorRole"
+
   /topics/{uuid}/bookshelves:
     get:
       operationId: getTopicBookshelves
@@ -2840,7 +2846,7 @@ paths:
       security: []
       description: UUID темы из /catalog. Вместе с bookshelves приходит объект meta.
       x-verified-status: live
-      x-verified-date: "2026-12-17"
+      x-verified-date: "2026-12-27"
       x-source: https://github.com/litvaerickson-spec/onyx-yandex-books/blob/e0170d5861fd7f88d7fe7ce148f946781102586d/app/src/main/java/com/onyx/yandexbooks/core/api/YandexBooksApiClient.java
       parameters:
       - $ref: '#/components/parameters/Uuid'
@@ -2858,6 +2864,19 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/Bookshelf'
+                  meta:
+                    type: object
+                    properties:
+                      page:
+                        type: integer
+                        example: 2
+                      per_page:
+                        type: integer
+                        example: 2
+                      total:
+                        type: integer
+                        description: В проверенных ответах совпадает с длиной текущей страницы. Не используйте как общее число полок темы.
+                        example: 2
   /profile/audiobooks:
     get:
       operationId: getMyAudiobooks
@@ -3395,6 +3414,16 @@ components:
         Подробности — §2 карты API.
 
   responses:
+    InvalidAuthorRole:
+      description: Параметр role отсутствует или содержит неподдерживаемое значение
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: 422
+              message: "role is missing, role must be one of: author, translator, narrator, illustrator, publisher"
     Unauthorized:
       description: Токен отсутствует, истёк или отозван
       content:

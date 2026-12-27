@@ -1,0 +1,28 @@
+name: Kurlo public API checks
+on:
+  workflow_dispatch: {}
+  schedule:
+    - cron: "31 5 * * 2"
+  push:
+    branches: [main, "codex/**"]
+    paths:
+      - "scripts/build_kurlo.py"
+      - ".github/workflows/kurlo.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  public:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: python -m pip install PyYAML
+      - run: python scripts/build_kurlo.py "$RUNNER_TEMP/books"
+      - run: npx --yes @kurlo/cli@3.4.0 run "$RUNNER_TEMP/books" --delay 400 --timeout 20000
