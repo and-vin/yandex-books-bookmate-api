@@ -1,0 +1,35 @@
+name: Verify authenticated Bookmate reads
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Check credential availability
+        id: credential
+        env:
+          TOKEN: ${{ secrets.YANDEX_BOOK_TOKEN || secrets.YANDEX_BOOKS_TOKEN || secrets.BOOKMATE_TOKEN }}
+        shell: python
+        run: |
+          import os
+          present = bool(os.environ.get("TOKEN", "").strip())
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              print(f"available={str(present).lower()}", file=out)
+          if not present:
+              with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+                  print("Skipped authenticated reads. No Bookmate token was available.", file=summary)
+              print("::notice::Skipped authenticated reads. Configure BOOKMATE_TOKEN to enable them.")
+      - uses: actions/checkout@v6
+        if: steps.credential.outputs.available == 'true'
+        with:
+          persist-credentials: false
+      - name: Verify REST and mobile GraphQL results
+        if: steps.credential.outputs.available == 'true'
+        env:
+          YANDEX_BOOK_TOKEN: ${{ secrets.YANDEX_BOOK_TOKEN || secrets.YANDEX_BOOKS_TOKEN || secrets.BOOKMATE_TOKEN }}
+        run: python scripts/verify_mobile_reads.py

@@ -34,6 +34,8 @@ npx --yes @kurlo/cli@3.4.0 run ../books-kurlo --delay 400 --timeout 20000
 
 Four requests deliberately omit `role` and expect HTTP 422. Tests cover selected response fields. [GitHub Actions](./.github/workflows/kurlo.yml) runs them weekly and on demand.
 
+The [authenticated read checks](.github/workflows/bookmate-reads.yml) run only on manual dispatch. Set the Actions secret `BOOKMATE_TOKEN` in this repository. If no token is available, the summary reports a skip. A rejected token or an unexpected response fails the check.
+
 ## Try public search
 
 From the repository root; no token or cookies required:
